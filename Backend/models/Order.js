@@ -9,6 +9,7 @@ const OrderSchema = new mongoose.Schema({
   razorpay_order_id: {
     type: String,
     required: true,
+    unique: true,
   },
   razorpay_payment_id: {
     type: String,
@@ -53,12 +54,10 @@ const OrderSchema = new mongoose.Schema({
   email:{
     type: String,
     required: true,
-    unique: true
   },
   mobile_no:{
     type: String,
     required: true,
-    unique: true
   },
   address:{
     type: String,

@@ -1,137 +1,121 @@
 const razorpay = require("razorpay");
+const express = require("express");
+const router = express.Router();
+const { body, validationResult } = require("express-validator");
+const {
+  validatePaymentVerification,
+} = require("razorpay/dist/utils/razorpay-utils");
+
+const { VerifyAdmin, VerifyUser } = require("../middleware/VerifyToken");
+const UserModel = require("../models/User");
+const CartModel = require("../models/Cart");
+const OrderModel = require("../models/Order");
+const ProductModel = require("../models/Product");
+const UnusedCouponCodeModel = require("../models/UnusedCouponCode");
+const UsedCouponCodeModel = require("../models/UsedCouponCode");
 
 const instance = new razorpay({
   key_id: process.env.RAZORPAY_API_KEY,
   key_secret: process.env.RAZORPAY_KEY_SECRET,
 });
 
-const express = require("express");
-const router = express.Router();
+// Works out the discount for a coupon code, or returns an error message.
+const getCouponDiscount = async (coupon_code, total_amount) => {
+  const exist_coupon = await UnusedCouponCodeModel.findOne({ name: coupon_code });
+  if (!exist_coupon) {
+    return { error: "Coupon code does not exist" };
+  }
 
-const { body, validationResult } = require("express-validator");
-const {
-  validatePaymentVerification,
-} = require("razorpay/dist/utils/razorpay-utils");
-const VerifyToken = require("../middleware/VerifyToken");
-const UserModel = require("../models/User");
-const CartModel = require("../models/Cart");
-const UnusedCouponCodeModel = require("../models/UnusedCouponCode");
-const UsedCouponCodeModel = require("../models/UsedCouponCode");
+  const used_code = await UsedCouponCodeModel.findOne({ name: coupon_code });
+  if (used_code) {
+    return { error: "Coupon Code is used" };
+  }
+
+  const discount_price = (total_amount * exist_coupon.discount) / 100;
+  return {
+    coupon: exist_coupon,
+    discount: Math.min(discount_price, exist_coupon.maximum_discount),
+  };
+};
 
 router.post(
   "/create-new-order",
-  VerifyToken,
-  body("coupon_code")
-    .isString()
-    .withMessage("Coupon code is required")
-    .optional(),
+  VerifyUser,
+  body("coupon_code").optional().isString().withMessage("Coupon code must be text"),
   async (req, res) => {
     try {
-      const erros = validationResult(req);
-      if (!erros.isEmpty()) {
-        return res.status(400).json({ errors: erros.array() });
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
       }
 
       const { coupon_code } = req.body;
 
-      let total_amount = 0;
-      let items = [];
-
       const exist_user = await UserModel.findOne({ _id: req.token._id });
       if (!exist_user) {
-        return res
-          .status(400)
-          .json({ message: "User not exist", success: false });
+        return res.status(400).json({ message: "User not exist", success: false });
       }
 
-      const cart_data = await CartModel.findOne({ userId: exist_user._id });
+      const cart_data = await CartModel.find({ userId: exist_user._id });
       if (cart_data.length === 0) {
-        return res
-          .status(400)
-          .json({ message: "Cart is Empty", success: false });
+        return res.status(400).json({ message: "Cart is Empty", success: false });
       }
 
-      cart_data.map((ele) => {
+      let total_amount = 0;
+      const notes = {};
+      cart_data.forEach((ele, index) => {
         total_amount += ele.product_price * ele.quantity;
-        items.push(`${ele.product_name} X ${ele.quantity}`);
-      });
-
-      const myNotes = {};
-
-      items.map((ele, index) => {
-        myNotes[`key${index + 1}`] = ele;
+        // Razorpay allows at most 15 notes; keep one free for the coupon.
+        if (index < 14) {
+          notes[`item${index + 1}`] = `${ele.product_name} X ${ele.quantity}`;
+        }
       });
 
       let final_discount = 0;
-
       if (coupon_code) {
-        const exist_coupon = await UnusedCouponCodeModel.findOne({
-          name: coupon_code,
-        });
-        if (!exist_coupon) {
-          return res
-            .status(400)
-            .json({ message: "Coupon code does not exist", success: false });
+        const result = await getCouponDiscount(coupon_code, total_amount);
+        if (result.error) {
+          return res.status(400).json({ message: result.error, success: false });
         }
-
-        const used_code = await UsedCouponCodeModel.findOne({
-          name: coupon_code,
-        });
-        if (used_code) {
-          return res
-            .status(400)
-            .json({ message: "Coupon Code is used", success: false });
-        }
-
-        const discount_price = (total_amount * exist_coupon.discount) / 100;
-        if (discount_price > exist_coupon.maximum_discount) {
-          final_discount = exist_coupon.maximum_discount;
-        } else {
-          final_discount = discount_price;
-        }
+        final_discount = result.discount;
+        notes.coupon_code = coupon_code;
       }
 
-      const options = {
-        amount: (total_amount - final_discount) * 100, // Amount is in currency subunits.
+      const order = await instance.orders.create({
+        // Razorpay wants a whole number of paise.
+        amount: Math.round((total_amount - final_discount) * 100),
         currency: "INR",
-        notes: myNotes,
-      };
-      instance.orders.create(options, function (err, order) {
-        return res
-          .status(200)
-          .json({ message: "Order created", success: true, data: order });
+        notes: notes,
+      });
+
+      return res.status(200).json({
+        message: "Order created",
+        success: true,
+        data: order,
+        total_amount: total_amount,
+        discount: final_discount,
       });
     } catch (error) {
       console.log(error);
-      return res
-        .status(500)
-        .json({ message: "Internal Server Error", success: false });
+      return res.status(500).json({ message: "Internal Server Error", success: false });
     }
   },
 );
 
 router.post(
   "/verify-payment-status",
+  VerifyUser,
   [
-    body("razorpayOrderId")
-      .isString()
-      .withMessage("Razorpay order id is required"),
-    body("razorpayPaymentId")
-      .isString()
-      .withMessage("Razorpay payment id is required"),
-    body("razorpaySignature")
-      .isString()
-      .withMessage("Razorpay signature is required"),
+    body("razorpayOrderId").isString().withMessage("Razorpay order id is required"),
+    body("razorpayPaymentId").isString().withMessage("Razorpay payment id is required"),
+    body("razorpaySignature").isString().withMessage("Razorpay signature is required"),
     body("name").isString().withMessage("Name is required"),
     body("email").isEmail().withMessage("Valid email is required"),
-    body("mobile_no")
-      .isMobilePhone("en-IN")
-      .withMessage("Valid mobile number is required"),
+    body("mobile_no").isMobilePhone("en-IN").withMessage("Valid mobile number is required"),
     body("address").isString().withMessage("Address is required"),
     body("city").isString().withMessage("City is required"),
-    body("pincode").isPostalCode().withMessage("Valid pincode is required"),
+    body("pincode").isPostalCode("IN").withMessage("Valid pincode is required"),
     body("state").isString().withMessage("State is required"),
-    body("total_amount").isNumeric().withMessage("Total amount is required"),
   ],
   async (req, res) => {
     try {
@@ -140,17 +124,6 @@ router.post(
         return res.status(400).json({ errors: errors.array() });
       }
 
-      const exist_user = await UserModel.findOne({ _id: req.token._id });
-      if (!exist_user) {
-        return res
-          .status(400)
-          .json({ message: "User not exist", success: false });
-      }
-      const flag = validatePaymentVerification(
-        { order_id: razorpayOrderId, payment_id: razorpayPaymentId },
-        razorpaySignature,
-        process.env.RAZORPAY_KEY_SECRET,
-      );
       const {
         razorpayOrderId,
         razorpayPaymentId,
@@ -162,22 +135,50 @@ router.post(
         city,
         pincode,
         state,
-        total_amount,
       } = req.body;
 
-      const cart_data = await CartModel.findOne({ userId: exist_user._id });
+      const exist_user = await UserModel.findOne({ _id: req.token._id });
+      if (!exist_user) {
+        return res.status(400).json({ message: "User not exist", success: false });
+      }
 
-      const order_details = cart_data.map((ele) => {
-        return {
-          product_id: ele.product_id,
-          product_name: ele.product_name,
-          quantity: ele.quantity,
-          product_price: ele.product_price,
-          product_image: ele.product_image,
-        };
-      });
+      const isValid = validatePaymentVerification(
+        { order_id: razorpayOrderId, payment_id: razorpayPaymentId },
+        razorpaySignature,
+        process.env.RAZORPAY_KEY_SECRET,
+      );
+      if (!isValid) {
+        return res
+          .status(400)
+          .json({ message: "Payment verification failed", success: false });
+      }
 
-      const new_order = new OrderModel({
+      const already_saved = await OrderModel.findOne({ razorpay_order_id: razorpayOrderId });
+      if (already_saved) {
+        return res
+          .status(200)
+          .json({ message: "Order already placed", success: true, data: already_saved });
+      }
+
+      // Take the amount and coupon from Razorpay itself, not from the browser.
+      const razorpay_order = await instance.orders.fetch(razorpayOrderId);
+      const total_amount = razorpay_order.amount / 100;
+      const coupon_code = razorpay_order.notes && razorpay_order.notes.coupon_code;
+
+      const cart_data = await CartModel.find({ userId: exist_user._id });
+      if (cart_data.length === 0) {
+        return res.status(400).json({ message: "Cart is Empty", success: false });
+      }
+
+      const order_details = cart_data.map((ele) => ({
+        product_id: ele.product_id,
+        product_name: ele.product_name,
+        quantity: ele.quantity,
+        product_price: ele.product_price,
+        product_image: ele.product_image,
+      }));
+
+      const new_order = await OrderModel.create({
         userId: exist_user._id,
         order_details: order_details,
         name: name,
@@ -188,29 +189,61 @@ router.post(
         pincode: pincode,
         state: state,
         total_amount: total_amount,
-        razorpayOrderId: razorpayOrderId,
-        razorpayPaymentId: razorpayPaymentId,
-        razorpaySignature: razorpaySignature,
+        razorpay_order_id: razorpayOrderId,
+        razorpay_payment_id: razorpayPaymentId,
+        razorpay_signature: razorpaySignature,
       });
 
-      await new_order.save();
+      await Promise.all(
+        cart_data.map((ele) =>
+          ProductModel.updateOne({ _id: ele.product_id }, { $inc: { stock: -ele.quantity } }),
+        ),
+      );
 
       await CartModel.deleteMany({ userId: exist_user._id });
 
-cart_data.map(async(ele) => {
-        return await ProductModel.findOneAndUpdate(
-          { _id: ele.product_id },
-          { $inc: { stock: -ele.quantity } },
-          { new: true },
-        );
-      });
+      if (coupon_code) {
+        const coupon = await UnusedCouponCodeModel.findOne({ name: coupon_code });
+        if (coupon) {
+          await UsedCouponCodeModel.create({
+            userId: exist_user._id,
+            name: coupon.name,
+            discount: coupon.discount,
+            maximum_discount: coupon.maximum_discount,
+          });
+        }
+      }
 
-    } catch (error) {
       return res
-        .status(500)
-        .json({ message: "Internal Server Error", success: false });
+        .status(200)
+        .json({ message: "Order placed successfully", success: true, data: new_order });
+    } catch (error) {
+      console.log(error);
+      return res.status(500).json({ message: "Internal Server Error", success: false });
     }
   },
 );
+
+// Orders of the logged-in customer.
+router.get("/get-my-orders", VerifyUser, async (req, res) => {
+  try {
+    const orders = await OrderModel.find({ userId: req.token._id }).sort({ _id: -1 });
+    return res.status(200).json({ message: "Orders fetched", success: true, data: orders });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json({ message: "Internal Server Error", success: false });
+  }
+});
+
+// All orders, for the admin dashboard.
+router.get("/get-all-orders", VerifyAdmin, async (req, res) => {
+  try {
+    const orders = await OrderModel.find().sort({ _id: -1 });
+    return res.status(200).json({ message: "Orders fetched", success: true, data: orders });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json({ message: "Internal Server Error", success: false });
+  }
+});
 
 module.exports = router;

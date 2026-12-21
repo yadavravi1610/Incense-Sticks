@@ -6,19 +6,15 @@ function generateOtp() {
 
 }
 
-const sendotptoemail = async(email,req,res)=>{
+// Saves a new OTP for this email and mails it. Returns true if the mail was sent.
+const sendotptoemail = async(email)=>{
   try {
-     if(typeof email==="undefined"){
-      return res.status(400).json({message: "Email is required"})
-    }
 
       const otp = generateOtp()
   const new_OTP = new OTPModel({
     email: email,
     otp: otp,
   })
-  console.log("OTP generated:", otp);
-  console.log("New OTP document:", new_OTP);
   await new_OTP.save();
   const info = await transporter.sendMail({
     from: `"Ravi Incense Sticks" <${process.env.SMTP_USER}>`, // sender address
@@ -80,8 +76,10 @@ const sendotptoemail = async(email,req,res)=>{
 </html>
     `, // HTML body
   });
+  return true;
   } catch (error) {
     console.log(error);
+    return false;
   }
 }
 

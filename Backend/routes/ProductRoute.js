@@ -3,12 +3,12 @@ const express = require("express");
 const router = express.Router();
 const { body, query, validationResult } = require("express-validator");
 
-const VerifyToken = require("../middleware/VerifyToken");
+const { VerifyAdmin } = require("../middleware/VerifyToken");
 const upload = require("../middleware/productFileStorage");
 const {create_new_product, get_all_products, delete_specific_product, update_product_details, update_product_images} = require("../controller/ProductController")
 
 
-router.post("/create-new-product", VerifyToken, upload.array("myFiles", 4),[
+router.post("/create-new-product", VerifyAdmin, upload.array("myFiles", 4),[
   body("productname").isString().isLength({ min: 2, max: 150 }).withMessage("Product name is required"),
   body("brandname").isString().isLength({ min: 2, max: 150 }).withMessage("Brand name is required"),
   body("category").isString().isLength({ min: 2, max: 150 }).withMessage("Category is required"),
@@ -29,11 +29,11 @@ router.get("/get-all-products",  [
   query("search").isString().isLength({ max: 100 }).withMessage("Invalid Search").optional(),
 ],get_all_products);
 
-router.delete("/delete_specific-product", VerifyToken,[
+router.delete("/delete_specific-product", VerifyAdmin,[
   body("_id").isMongoId().withMessage("Invalid product id"),
 ], delete_specific_product);
 
-router.put("/update-product-details",VerifyToken,[
+router.put("/update-product-details",VerifyAdmin,[
   body("_id").isMongoId().withMessage("Invalid product id"),
   body("productname").isString().isLength({ min: 2, max: 150 }).withMessage("Product name is required"),
   body("brandname").isString().isLength({ min: 2, max: 150 }).withMessage("Brand name is required"),
@@ -52,7 +52,7 @@ router.put("/update-product-details",VerifyToken,[
 
 
 router.put("/update-product-image", 
-  VerifyToken,
+  VerifyAdmin,
    upload.single("myFiles"),[
   body("_id").isMongoId().withMessage("Invalid product id"),
   body("index").isNumeric().withMessage("Invalid index"),
