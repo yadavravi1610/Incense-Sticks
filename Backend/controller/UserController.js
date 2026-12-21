@@ -22,12 +22,12 @@ const create_new_user = async(req, res) => {
                 .json({ message: "Email already exists", success: false });
         }
 
-        const exist_otp = await OTPModel.find({ email: email }).sort({ _id: -1 }).limit(1);
-        
-        if (exist_otp[0].otp!==OTP) {
-            return res.status(400).json({ message: "Invalids OTP", success: false });
-        } 
-        
+        // Latest OTP sent to this email (OTPs expire on their own after 10 minutes).
+        const exist_otp = await OTPModel.findOne({ email: email }).sort({ _id: -1 });
+        if (!exist_otp || exist_otp.otp !== Number(OTP)) {
+            return res.status(400).json({ message: "Invalid or expired OTP", success: false });
+        }
+
 
         const exist_mobile_no = await UserModel.findOne({ mobile_no: mobile_no });
         if (exist_mobile_no) {
@@ -52,11 +52,13 @@ const create_new_user = async(req, res) => {
         })
 
         await new_user.save();
+        await OTPModel.deleteMany({ email: email });
         return res.status(200).json({
             message: "User created successfully",
             success: true,
         })
     } catch (error) {
+        console.log(error);
         return res.status(500).json({message:"Internal Server Error", success:false})
     }
 }
@@ -83,7 +85,8 @@ const user_login = async(req,res)=>{
         return res.status(200).json({message: "Login successful", success: true, token: token});
     }catch(err){
         
-        return res.status(500).json({message: err.message, success: false});
+        console.log(err);
+        return res.status(500).json({message: "Internal Server Error", success: false});
     }
 }
 
@@ -97,13 +100,16 @@ const generate_otp =  async (req, res) => {
         const {email} = req.body
 
         const exist_email = await UserModel.findOne({email: email});
-        if(!exist_email){
-            sendotptoemail(email);
-            
-            return res.status(200).json({message:"OTP sent successfully", success:true})
+        if(exist_email){
+            return res.status(400).json({message:"Email already registered, please login", success:false})
         }
-        
-        
+
+        const sent = await sendotptoemail(email);
+        if(!sent){
+            return res.status(500).json({message:"Could not send OTP, try again", success:false})
+        }
+        return res.status(200).json({message:"OTP sent successfully", success:true})
+
     } catch (error) {
         console.log(error);
         return res.status(500).json({message:"Internal Server Error", success:false})

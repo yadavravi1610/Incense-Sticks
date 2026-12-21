@@ -1,7 +1,7 @@
 const express = require("express");
 const { body } = require("express-validator");
 const router = express.Router();
-const VerifyToken = require("../middleware/VerifyToken");
+const { VerifyAdmin } = require("../middleware/VerifyToken");
 const {
   create_new_category,
   get_all_categories,
@@ -12,7 +12,7 @@ const CategoryModel = require("../models/Category");
 
 router.post(
   "/create-new-category",
-  VerifyToken,
+  VerifyAdmin,
   [
     body("name")
       .isLength({ min: 2, max: 100 })
@@ -21,11 +21,11 @@ router.post(
   create_new_category,
 );
 
-router.get("/get-all-categories", VerifyToken, get_all_categories);
+router.get("/get-all-categories", get_all_categories);
 
 router.put(
   "/update-category",
-  VerifyToken,
+  VerifyAdmin,
   [
     body("_id").isMongoId().withMessage("Invalid category id"),
     body("name")
@@ -37,7 +37,7 @@ router.put(
 
 router.delete(
   "/delete-category",
-  VerifyToken,
+  VerifyAdmin,
   [body("_id").isMongoId().withMessage("Invalid category id")],
   delete_category
 );
