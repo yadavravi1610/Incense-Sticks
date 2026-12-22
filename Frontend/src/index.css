@@ -1,1 +1,16 @@
 @import "tailwindcss";
+
+/* Store theme. Use these as Tailwind classes, e.g. bg-cream, text-maroon,
+   bg-saffron, font-heading, font-body. The admin dashboard does not use them. */
+@theme {
+  --color-cream: #fbf7f0;
+  --color-sand: #e8d9c0;
+  --color-maroon: #7a1f2b;
+  --color-maroon-dark: #5c1620;
+  --color-saffron: #e07b24;
+  --color-saffron-dark: #c4661a;
+  --color-ink: #2b1d14;
+
+  --font-heading: "Playfair Display", Georgia, serif;
+  --font-body: "Poppins", system-ui, sans-serif;
+}
