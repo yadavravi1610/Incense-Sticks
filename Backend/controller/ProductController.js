@@ -99,6 +99,20 @@ const create_new_product = async (req, res) => {
   }
 };
 
+// Escapes characters that have a special meaning in a regular expression,
+// so a search like "rose+" is matched as plain text.
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const SORT_OPTIONS = {
+  newest: { _id: -1 },
+  price_low_high: { actual_price: 1 },
+  price_high_low: { actual_price: -1 },
+  discount: { discount_rate: -1 },
+};
+
+// GET /api/product/get-all-products
+// Optional query: search, category, sort (newest | price_low_high | price_high_low | discount),
+// page + limit (send limit to get one page at a time; without it all products come back)
 const get_all_products = async (req, res) => {
   try {
     const errors = validationResult(req);
@@ -106,30 +120,69 @@ const get_all_products = async (req, res) => {
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { search } = req.query;
+    const { search, category, sort } = req.query;
+    const limit = req.query.limit ? Number(req.query.limit) : 0;
+    const page = req.query.page ? Number(req.query.page) : 1;
+    const filter = {};
 
-    if (!search || search === "") {
-      const products = await ProductModel.find()
-        .sort({ _id: -1 })
-        .skip(0)
-        // .limit(10);
-      return res.status(200).json({
-        message: "Products fetched successfully",
-        success: true,
-        data: products,
-      });
+    if (search && search.trim() !== "") {
+      // Part of a word is enough: "ros" finds "Rose".
+      const pattern = new RegExp(escapeRegex(search.trim()), "i");
+      filter.$or = [
+        { productname: pattern },
+        { brandname: pattern },
+        { category: pattern },
+        { fragrance_type: pattern },
+      ];
     }
 
-    const products = await ProductModel.find({
-      $text: { $search: `"${search}"` },
-    })
-      .sort({ _id: -1 })
-      .limit(10);
+    if (category && category.trim() !== "") {
+      filter.category = new RegExp(`^${escapeRegex(category.trim())}$`, "i");
+    }
+
+    const [products, total] = await Promise.all([
+      ProductModel.find(filter)
+        .sort(SORT_OPTIONS[sort] || SORT_OPTIONS.newest)
+        .skip(limit ? (page - 1) * limit : 0)
+        .limit(limit),
+      ProductModel.countDocuments(filter),
+    ]);
+
+    return res.status(200).json({
+      message: "Products fetched successfully",
+      success: true,
+      data: products,
+      total: total,
+      page: limit ? page : 1,
+      totalPages: limit ? Math.ceil(total / limit) : 1,
+    });
+  } catch (error) {
+    console.log(error);
+    return res
+      .status(500)
+      .json({ message: "Internal Server Error", success: false });
+  }
+};
+
+// GET /api/product/get-product/:id
+const get_single_product = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    const product = await ProductModel.findOne({ _id: req.params.id });
+    if (!product) {
+      return res
+        .status(404)
+        .json({ message: "Product not found", success: false });
+    }
 
     return res.status(200).json({
       message: "Product fetched successfully",
       success: true,
-      data: products,
+      data: product,
     });
   } catch (error) {
     console.log(error);
@@ -339,6 +392,7 @@ const update_product_images = async (req, res) => {
 module.exports = {
   create_new_product,
   get_all_products,
+  get_single_product,
   delete_specific_product,
   update_product_details,
   update_product_images,

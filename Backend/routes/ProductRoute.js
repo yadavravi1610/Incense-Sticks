@@ -1,11 +1,11 @@
 
 const express = require("express");
 const router = express.Router();
-const { body, query, validationResult } = require("express-validator");
+const { body, query, param } = require("express-validator");
 
 const { VerifyAdmin } = require("../middleware/VerifyToken");
 const upload = require("../middleware/productFileStorage");
-const {create_new_product, get_all_products, delete_specific_product, update_product_details, update_product_images} = require("../controller/ProductController")
+const {create_new_product, get_all_products, get_single_product, delete_specific_product, update_product_details, update_product_images} = require("../controller/ProductController")
 
 
 router.post("/create-new-product", VerifyAdmin, upload.array("myFiles", 4),[
@@ -25,9 +25,17 @@ router.post("/create-new-product", VerifyAdmin, upload.array("myFiles", 4),[
 ], create_new_product);
 
 
-router.get("/get-all-products",  [
-  query("search").isString().isLength({ max: 100 }).withMessage("Invalid Search").optional(),
-],get_all_products);
+router.get("/get-all-products", [
+  query("search").optional().isString().isLength({ max: 100 }).withMessage("Invalid Search"),
+  query("category").optional().isString().isLength({ max: 100 }).withMessage("Invalid category"),
+  query("page").optional().isInt({ min: 1 }).withMessage("Page must be 1 or more"),
+  query("limit").optional().isInt({ min: 1, max: 100 }).withMessage("Limit must be between 1 and 100"),
+  query("sort").optional().isIn(["newest", "price_low_high", "price_high_low", "discount"]).withMessage("Invalid sort option"),
+], get_all_products);
+
+router.get("/get-product/:id", [
+  param("id").isMongoId().withMessage("Invalid product id"),
+], get_single_product);
 
 router.delete("/delete_specific-product", VerifyAdmin,[
   body("_id").isMongoId().withMessage("Invalid product id"),

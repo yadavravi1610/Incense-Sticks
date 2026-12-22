@@ -83,7 +83,7 @@ const admin_login = async (req, res) => {
       process.env.SECRET_KEY,
     );
 
-    // console.log("Token:", token); // Log the token to the console
+   
 
     exist_email.loginHistory.push(Date.now());
     await exist_email.save();
