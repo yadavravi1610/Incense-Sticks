@@ -5,6 +5,7 @@ import AdminHome from './pages/dashboard/AdminHome'
 import AdminLogin from './components/dashboard/AdminLogin';
 import Category from './pages/dashboard/Category';
 import Product from './pages/dashboard/Product';
+import ShopPage from './pages/ShopPage';
 import NotFound from './pages/NotFound';
 import ScrollToTop from './components/ScrollToTop';
 
@@ -15,6 +16,7 @@ const App = () => {
         <ScrollToTop />
         <Routes>
           <Route exact path="/" element={<HomePage/>} />
+          <Route path="/shop" element={<ShopPage />} />
           <Route exact path="/dashboard" element={<AdminHome/>} />
           <Route exact path="/dashboard/AdminLogin" element={<AdminLogin/>}/>
           <Route exact path="/dashboard/Category" element={<Category/>} />
