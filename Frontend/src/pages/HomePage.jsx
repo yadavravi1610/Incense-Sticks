@@ -8,6 +8,8 @@ import FavoriteBorder from "@mui/icons-material/FavoriteBorder";
 import Navbar from "../components/store/Navbar";
 import Footer from "../components/store/Footer";
 import ProductCard from "../components/store/ProductCard";
+import ProductSkeletons from "../components/store/ProductSkeletons";
+import useCartCount from "../hooks/useCartCount";
 
 const API = import.meta.env.VITE_API_BASE_URL;
 
@@ -32,19 +34,6 @@ const getProducts = async (query) => {
   return json.success ? json.data : [];
 };
 
-// Grey boxes shown while products are loading.
-const ProductSkeletons = ({ count }) =>
-  Array.from({ length: count }).map((_, i) => (
-    <div key={i} className="animate-pulse overflow-hidden rounded-2xl border border-sand/60 bg-white">
-      <div className="aspect-square bg-sand/40" />
-      <div className="space-y-2 p-4">
-        <div className="h-3 w-1/3 rounded bg-sand/60" />
-        <div className="h-4 w-4/5 rounded bg-sand/60" />
-        <div className="h-4 w-1/2 rounded bg-sand/60" />
-      </div>
-    </div>
-  ));
-
 const SectionHeading = ({ eyebrow, title, linkTo, linkText }) => (
   <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
     <div>
@@ -68,22 +57,8 @@ const HomePage = () => {
   const [bestOffers, setBestOffers] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [cartCount, setCartCount] = useState(0);
+  const { cartCount, loadCartCount } = useCartCount();
   const [brokenImages, setBrokenImages] = useState([]); 
-
-  const loadCartCount = async () => {
-    const token = localStorage.getItem("userToken");
-    if (!token) return;
-    try {
-      const response = await fetch(`${API}/api/cart/get-cart-items`, { headers: { token } });
-      const json = await response.json();
-      if (json.success) {
-        setCartCount(json.data.reduce((sum, item) => sum + item.quantity, 0));
-      }
-    } catch (error) {
-      console.log(error);
-    }
-  };
 
   useEffect(() => {
     const loadHomePage = async () => {
@@ -96,7 +71,6 @@ const HomePage = () => {
         setNewArrivals(latest);
         setBestOffers(offers);
         if (categoryResponse.success) setCategories(categoryResponse.data.slice(0, 8));
-        await loadCartCount();
       } catch (error) {
         console.log(error);
       } finally {

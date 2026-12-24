@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router";
+import { Link, NavLink, useNavigate, useSearchParams } from "react-router";
 import { Toaster } from "react-hot-toast";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import ShoppingBagOutlined from "@mui/icons-material/ShoppingBagOutlined";
@@ -17,8 +17,18 @@ const NAV_LINKS = [
 
 const Navbar = ({ cartCount = 0 }) => {
   const navigate = useNavigate();
-  const [search, setSearch] = useState("");
+  const [searchParams] = useSearchParams();
+  const urlSearch = searchParams.get("search") || "";
+  const [search, setSearch] = useState(urlSearch);
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // Keep the box in step with the URL: on /shop?search=rose it shows "rose",
+  // and it empties when the search is removed.
+  const [lastUrlSearch, setLastUrlSearch] = useState(urlSearch);
+  if (urlSearch !== lastUrlSearch) {
+    setLastUrlSearch(urlSearch);
+    setSearch(urlSearch);
+  }
   const isLoggedIn = Boolean(localStorage.getItem("userToken"));
 
   const handleSearch = (e) => {
