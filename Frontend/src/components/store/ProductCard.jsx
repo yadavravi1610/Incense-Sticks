@@ -3,8 +3,7 @@ import { Link, useNavigate } from "react-router";
 import toast from "react-hot-toast";
 import ShoppingBagOutlined from "@mui/icons-material/ShoppingBagOutlined";
 import LocalFloristOutlined from "@mui/icons-material/LocalFloristOutlined";
-
-const API = import.meta.env.VITE_API_BASE_URL;
+import { addToCart, percentOff } from "../../utils/cart";
 
 const ProductCard = ({ product, onAddedToCart }) => {
   const navigate = useNavigate();
@@ -13,39 +12,20 @@ const ProductCard = ({ product, onAddedToCart }) => {
 
   const image = product.images?.[0];
   const outOfStock = product.stock <= 0;
-  const percentOff =
-    product.mrp > product.actual_price
-      ? Math.round(((product.mrp - product.actual_price) / product.mrp) * 100)
-      : 0;
+  const discount = percentOff(product);
 
-  const addToCart = async (e) => {
+  const handleAddToCart = async (e) => {
     e.preventDefault(); // the card is a link; don't open the product page
-    const token = localStorage.getItem("userToken");
-    if (!token) {
-      toast.error("Please login to add items to your cart");
-      navigate("/login");
-      return;
-    }
-
     setAdding(true);
-    try {
-      const response = await fetch(`${API}/api/cart/add-to-cart`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", token },
-        body: JSON.stringify({ product_id: product._id, quantity: 1 }),
-      });
-      const json = await response.json();
-      if (json.success) {
-        toast.success("Added to cart");
-        onAddedToCart?.();
-      } else {
-        toast.error(json.message || "Could not add to cart");
-      }
-    } catch (error) {
-      console.log(error);
-      toast.error("Something went wrong, please try again");
-    } finally {
-      setAdding(false);
+    const result = await addToCart(product._id, 1);
+    setAdding(false);
+
+    if (result.success) {
+      toast.success(result.message);
+      onAddedToCart?.();
+    } else {
+      toast.error(result.message);
+      if (result.needsLogin) navigate("/login");
     }
   };
 
@@ -70,9 +50,9 @@ const ProductCard = ({ product, onAddedToCart }) => {
           </div>
         )}
 
-        {percentOff > 0 && (
+        {discount > 0 && (
           <span className="absolute left-3 top-3 rounded-full bg-saffron px-2.5 py-1 text-xs font-semibold text-white">
-            {percentOff}% OFF
+            {discount}% OFF
           </span>
         )}
         {outOfStock && (
@@ -98,13 +78,13 @@ const ProductCard = ({ product, onAddedToCart }) => {
         <div className="mt-auto flex items-end justify-between gap-2 pt-4">
           <div>
             <span className="text-lg font-semibold text-maroon">₹{product.actual_price}</span>
-            {percentOff > 0 && (
+            {discount > 0 && (
               <span className="ml-2 text-sm text-ink/40 line-through">₹{product.mrp}</span>
             )}
           </div>
           <button
             type="button"
-            onClick={addToCart}
+            onClick={handleAddToCart}
             disabled={outOfStock || adding}
             aria-label="Add to cart"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-maroon text-white transition hover:bg-saffron disabled:cursor-not-allowed disabled:bg-ink/20"
