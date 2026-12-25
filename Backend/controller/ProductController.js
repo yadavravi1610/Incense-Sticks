@@ -3,8 +3,8 @@ const router = express.Router();
 const { validationResult } = require("express-validator");
 const AdminModel = require("../models/Admin");
 const ProductModel = require("../models/Product");
-const path = require("path");
 const fs = require("fs");
+const { productImagePath, deleteProductImage } = require("../utils/imageUrl");
 
 const deleteAllFiles = (files) => {
   files.map((ele) => {
@@ -14,14 +14,7 @@ const deleteAllFiles = (files) => {
   });
 };
 
-const imageUrls = (files) => {
-  let urls = [];
-  files.map((ele) => {
-    let newURL = `${process.env.BASE_URL}/assets/product_images/${ele.filename}`;
-    urls.push(newURL);
-  });
-  return urls;
-};
+const imageUrls = (files) => files.map((ele) => productImagePath(ele.filename));
 
 const create_new_product = async (req, res) => {
   try {
@@ -216,21 +209,7 @@ const delete_specific_product = async (req, res) => {
         .json({ message: "Product not found", success: false });
     }
 
-    exist_product.images.map((ele) => {
-      const joinPath = path.join(
-        process.cwd(),
-        "statics",
-        "product_images",
-        "/",
-      );
-      const newURL = ele.replace(
-        "http://localhost:8500/assets/product_images/",
-        joinPath,
-      );
-      if (fs.existsSync(newURL)) {
-        fs.unlinkSync(newURL);
-      }
-    });
+    exist_product.images.forEach(deleteProductImage);
 
     await ProductModel.deleteOne({ _id: _id });
     return res.status(200).json({
@@ -351,31 +330,14 @@ const update_product_images = async (req, res) => {
       return res.status(400).json({ message: "Invalid index", success: false });
     }
 
-    
-    const joinPath = path.join(
-      process.cwd(),
-      "statics",
-      "product_images",
-      "/",
-    );
-    const newURL = exist_product.images[index].replace(
-      "http://localhost:8500/assets/product_images/",
-      joinPath,
-    );
-    // console.log(newURL);
-    if (fs.existsSync(newURL)) {
-      fs.unlinkSync(newURL);
-    }
-    // console.log(req.file);
-    
-    let URL = `${process.env.BASE_URL}/assets/product_images/${req.file.filename}`;
-    exist_product.images[index] = URL;
+    deleteProductImage(exist_product.images[index]);
+
+    exist_product.images[index] = productImagePath(req.file.filename);
     await exist_product.save();
-    // console.log(URL)
     return res.status(200).json({
       message: "Product Image updated successfully",
       success: true,
-      data: exist_product.images[index],
+      data: exist_product.toJSON().images[index],
     });
 
   } catch (error) {

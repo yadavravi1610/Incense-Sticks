@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { toImageUrl } = require("../utils/imageUrl");
 
 const OrderSchema = new mongoose.Schema({
   userId: {
@@ -81,6 +82,20 @@ const OrderSchema = new mongoose.Schema({
   },
 },{
     timestamps: true,
+    toJSON: {
+      transform: (doc, ret) => {
+        if (Array.isArray(ret.order_details)) {
+          ret.order_details.forEach((item) => {
+            if (Array.isArray(item.product_image)) {
+              item.product_image = item.product_image.map(toImageUrl);
+            } else {
+              item.product_image = toImageUrl(item.product_image);
+            }
+          });
+        }
+        return ret;
+      },
+    },
 });
 
 const OrderModel = mongoose.model("is_db_order", OrderSchema);

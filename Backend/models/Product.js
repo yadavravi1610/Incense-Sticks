@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { toImageUrl } = require("../utils/imageUrl");
 
 const ProductSchema = new mongoose.Schema(
   {
@@ -61,7 +62,16 @@ const ProductSchema = new mongoose.Schema(
         required:true
     }
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+    // Images are saved as paths; send them as full URLs
+    toJSON: {
+      transform: (doc, ret) => {
+        if (Array.isArray(ret.images)) ret.images = ret.images.map(toImageUrl);
+        return ret;
+      },
+    },
+  },
 );
 
 // Text index required for $text search. Weights rank name/brand matches above description matches.
