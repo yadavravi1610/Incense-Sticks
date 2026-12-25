@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { toImageUrl } = require("../utils/imageUrl");
 
 const CartSchema = new mongoose.Schema(
   {
@@ -30,7 +31,15 @@ const CartSchema = new mongoose.Schema(
       default: 1,
     },
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+    toJSON: {
+      transform: (doc, ret) => {
+        ret.product_image = toImageUrl(ret.product_image);
+        return ret;
+      },
+    },
+  },
 );
 
 const CartModel = mongoose.model("is_db_cart", CartSchema);
