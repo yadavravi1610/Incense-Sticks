@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import toast from "react-hot-toast";
 import ShoppingBagOutlined from "@mui/icons-material/ShoppingBagOutlined";
 import LocalFloristOutlined from "@mui/icons-material/LocalFloristOutlined";
@@ -7,6 +7,7 @@ import { addToCart, percentOff } from "../../utils/cart";
 
 const ProductCard = ({ product, onAddedToCart }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [imageFailed, setImageFailed] = useState(false);
   const [adding, setAdding] = useState(false);
 
@@ -25,7 +26,7 @@ const ProductCard = ({ product, onAddedToCart }) => {
       onAddedToCart?.();
     } else {
       toast.error(result.message);
-      if (result.needsLogin) navigate("/login");
+      if (result.needsLogin) navigate("/login", { state: { from: location.pathname + location.search } });
     }
   };
 

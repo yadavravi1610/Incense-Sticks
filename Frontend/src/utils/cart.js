@@ -1,9 +1,11 @@
+import { getUserToken } from "./auth";
+
 const API = import.meta.env.VITE_API_BASE_URL;
 
 // Adds a product to the logged-in user's cart.
 // Returns { success, message, needsLogin } so the caller can show a toast.
 export const addToCart = async (productId, quantity = 1) => {
-  const token = localStorage.getItem("userToken");
+  const token = getUserToken();
   if (!token) {
     return { success: false, needsLogin: true, message: "Please login to add items to your cart" };
   }

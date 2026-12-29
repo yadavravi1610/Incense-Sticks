@@ -1,6 +1,8 @@
-import { useState } from "react";
-import { Link, NavLink, useNavigate, useSearchParams } from "react-router";
-import { Toaster } from "react-hot-toast";
+import { useState, useSyncExternalStore } from "react";
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router";
+import toast, { Toaster } from "react-hot-toast";
+import LogoutOutlined from "@mui/icons-material/LogoutOutlined";
+import { isUserLoggedIn, logoutUser, subscribeToAuth } from "../../utils/auth";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import ShoppingBagOutlined from "@mui/icons-material/ShoppingBagOutlined";
 import PersonOutline from "@mui/icons-material/PersonOutlined";
@@ -29,7 +31,17 @@ const Navbar = ({ cartCount = 0 }) => {
     setLastUrlSearch(urlSearch);
     setSearch(urlSearch);
   }
-  const isLoggedIn = Boolean(localStorage.getItem("userToken"));
+  const location = useLocation();
+  const isLoggedIn = useSyncExternalStore(subscribeToAuth, isUserLoggedIn);
+  // After login, come back to the page the shopper was on
+  const loginState = { from: location.pathname + location.search };
+
+  const handleLogout = () => {
+    logoutUser();
+    setMenuOpen(false);
+    toast.success("You have been logged out");
+    navigate("/");
+  };
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -105,12 +117,25 @@ const Navbar = ({ cartCount = 0 }) => {
           <div className="ml-auto flex items-center gap-1 md:ml-0">
             <Link
               to={isLoggedIn ? "/my-orders" : "/login"}
+              state={isLoggedIn ? undefined : loginState}
               aria-label={isLoggedIn ? "My account" : "Login"}
               className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-ink/80 hover:bg-sand/50 hover:text-maroon"
             >
               <PersonOutline fontSize="small" />
               <span className="hidden sm:inline">{isLoggedIn ? "Account" : "Login"}</span>
             </Link>
+
+            {isLoggedIn && (
+              <button
+                type="button"
+                onClick={handleLogout}
+                aria-label="Logout"
+                title="Logout"
+                className="hidden h-10 w-10 items-center justify-center rounded-full text-ink/80 hover:bg-sand/50 hover:text-maroon lg:flex"
+              >
+                <LogoutOutlined fontSize="small" />
+              </button>
+            )}
 
             <Link
               to="/cart"
@@ -158,6 +183,26 @@ const Navbar = ({ cartCount = 0 }) => {
                 </NavLink>
               </li>
             ))}
+            <li className="mt-1 border-t border-sand/70 pt-1">
+              {isLoggedIn ? (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-ink/80"
+                >
+                  <LogoutOutlined fontSize="small" /> Logout
+                </button>
+              ) : (
+                <Link
+                  to="/signup"
+                  state={loginState}
+                  onClick={() => setMenuOpen(false)}
+                  className="block rounded-lg px-3 py-2.5 text-sm font-medium text-ink/80"
+                >
+                  Create an account
+                </Link>
+              )}
+            </li>
           </ul>
         )}
       </header>

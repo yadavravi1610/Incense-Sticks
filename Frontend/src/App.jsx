@@ -7,6 +7,8 @@ import Category from './pages/dashboard/Category';
 import Product from './pages/dashboard/Product';
 import ShopPage from './pages/ShopPage';
 import ProductDetailPage from './pages/ProductDetailPage';
+import LoginPage from './pages/LoginPage';
+import SignupPage from './pages/SignupPage';
 import NotFound from './pages/NotFound';
 import ScrollToTop from './components/ScrollToTop';
 
@@ -19,6 +21,8 @@ const App = () => {
           <Route exact path="/" element={<HomePage/>} />
           <Route path="/shop" element={<ShopPage />} />
           <Route path="/product/:id" element={<ProductDetailPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignupPage />} />
           <Route exact path="/dashboard" element={<AdminHome/>} />
           <Route exact path="/dashboard/AdminLogin" element={<AdminLogin/>}/>
           <Route exact path="/dashboard/Category" element={<Category/>} />
