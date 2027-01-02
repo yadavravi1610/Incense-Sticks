@@ -38,6 +38,49 @@ const getCouponDiscount = async (coupon_code, total_amount) => {
   };
 };
 
+// Checks a coupon against the shopper's cart before checkout, so the cart page
+// can show the discount. The order itself checks the coupon again.
+router.post(
+  "/check-coupon",
+  VerifyUser,
+  body("coupon_code").trim().notEmpty().withMessage("Please enter a coupon code"),
+  async (req, res) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+      }
+
+      const { coupon_code } = req.body;
+      const cart_data = await CartModel.find({ userId: req.token._id });
+      if (cart_data.length === 0) {
+        return res.status(400).json({ message: "Cart is Empty", success: false });
+      }
+
+      const total_amount = cart_data.reduce((sum, ele) => sum + ele.product_price * ele.quantity, 0);
+      const result = await getCouponDiscount(coupon_code, total_amount);
+      if (result.error) {
+        return res.status(400).json({ message: result.error, success: false });
+      }
+
+      return res.status(200).json({
+        message: "Coupon applied",
+        success: true,
+        data: {
+          coupon_code: result.coupon.name,
+          discount_percent: result.coupon.discount,
+          maximum_discount: result.coupon.maximum_discount,
+          discount: result.discount,
+          total_amount: total_amount,
+        },
+      });
+    } catch (error) {
+      console.log(error);
+      return res.status(500).json({ message: "Internal Server Error", success: false });
+    }
+  },
+);
+
 router.post(
   "/create-new-order",
   VerifyUser,
