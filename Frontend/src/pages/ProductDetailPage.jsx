@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import toast from "react-hot-toast";
 import Add from "@mui/icons-material/Add";
 import Remove from "@mui/icons-material/Remove";
@@ -112,6 +112,7 @@ const ProductDetailPage = () => {
 
 const ProductDetails = ({ product, onAddedToCart }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [selected, setSelected] = useState(0);
   const [failedImages, setFailedImages] = useState([]);
   const [quantity, setQuantity] = useState(1);
@@ -137,7 +138,7 @@ const ProductDetails = ({ product, onAddedToCart }) => {
       if (goToCart) navigate("/cart");
     } else {
       toast.error(result.message);
-      if (result.needsLogin) navigate("/login");
+      if (result.needsLogin) navigate("/login", { state: { from: location.pathname + location.search } });
     }
   };
 

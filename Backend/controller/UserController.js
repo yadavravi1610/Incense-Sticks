@@ -42,7 +42,7 @@ const create_new_user = async(req, res) => {
                 .json({ message: "Password does not match", success: false });
         }
 
-        const saltRounds = 15;
+        const saltRounds = 12; // 15 took about 2 seconds per signup; 12 is still safe and much faster
         const hashedPassword = await bcrypt.hash(password, saltRounds);
         const new_user =new UserModel({
             name: name,
